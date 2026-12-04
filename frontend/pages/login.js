@@ -34,7 +34,8 @@ export default function Login() {
             );
 
             localStorage.setItem("ai_chatbot_token", data.token);
-            router.push("/chat");
+            //router.push("/chat");
+            router.push("/categories");
 
         } catch (error) {
             setError(error.message);

@@ -1,13 +1,33 @@
+
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { Send, Menu, X } from "lucide-react";
+import { Send, Menu, X, ArrowLeft } from "lucide-react";
 import { io } from "socket.io-client";
 import ChatSidebar from "../components/chatSidebar";
 import ChatMessage from "../components/chatMessage";
 import { apiRequest } from "../lib/api";
 
+const categoryDetails = {
+    finance: {
+        title: "Finance Chatbot",
+        description: "Ask questions about finance, savings and budgeting.",
+        placeholder: "Ask a finance-related question..."
+    },
+    health: {
+        title: "Health Chatbot",
+        description: "Ask questions about general health and wellness.",
+        placeholder: "Ask a health-related question..."
+    },
+    career: {
+        title: "Career Chatbot",
+        description: "Ask questions about jobs, resumes and interviews.",
+        placeholder: "Ask a career-related question..."
+    }
+};
+
 export default function Chat() {
     const router = useRouter();
+    const category = router.query.category;
 
     const [conversations, setConversations] = useState([]);
     const [activeId, setActiveId] = useState(null);
@@ -20,7 +40,21 @@ export default function Chat() {
     const socketRef = useRef(null);
     const messagesEndRef = useRef(null);
 
+    const selectedCategory =
+        typeof category === "string" ? category : "";
+
+    const categoryInfo = categoryDetails[selectedCategory];
+
     useEffect(() => {
+        if (!router.isReady) return;
+
+        const allowedCategories = ["finance", "health", "career"];
+
+        if (!allowedCategories.includes(selectedCategory)) {
+            router.replace("/categories");
+            return;
+        }
+
         const token = localStorage.getItem("ai_chatbot_token");
 
         if (!token) {
@@ -39,14 +73,13 @@ export default function Chat() {
         socket.on("new-message", (data) => {
             if (data.conversationId === activeId) {
                 setMessages((previous) => {
-                    const lastMessage = previous[previous.length - 1];
+                    const exists = previous.some(
+                        (message) =>
+                            message.role === data.message.role &&
+                            message.content === data.message.content
+                    );
 
-                    if (
-                        lastMessage?.role === data.message.role &&
-                        lastMessage?.content === data.message.content
-                    ) {
-                        return previous;
-                    }
+                    if (exists) return previous;
 
                     return [...previous, data.message];
                 });
@@ -55,8 +88,9 @@ export default function Chat() {
 
         return () => {
             socket.disconnect();
+            socketRef.current = null;
         };
-    }, []);
+    }, [router.isReady, selectedCategory]);
 
     useEffect(() => {
         if (activeId && socketRef.current) {
@@ -72,12 +106,23 @@ export default function Chat() {
 
     const loadConversations = async () => {
         try {
+            setError("");
+
             const data = await apiRequest("/conversations");
 
-            setConversations(data.conversations);
+            const categoryConversations =
+                (data.conversations || []).filter(
+                    (conversation) =>
+                        conversation.category === selectedCategory
+                );
 
-            if (data.conversations.length > 0) {
-                openConversation(data.conversations[0]._id);
+            setConversations(categoryConversations);
+
+            if (categoryConversations.length > 0) {
+                await openConversation(categoryConversations[0]._id);
+            } else {
+                setActiveId(null);
+                setMessages([]);
             }
         } catch (error) {
             setError(error.message);
@@ -86,12 +131,18 @@ export default function Chat() {
 
     const openConversation = async (id) => {
         try {
+            setError("");
+
             const data = await apiRequest(`/conversations/${id}`);
+
+            if (data.conversation.category !== selectedCategory) {
+                setError("This conversation belongs to another chatbot category.");
+                return;
+            }
 
             setActiveId(id);
             setMessages(data.conversation.messages || []);
             setSidebarOpen(false);
-
         } catch (error) {
             setError(error.message);
         }
@@ -104,7 +155,9 @@ export default function Chat() {
             const data = await apiRequest(
                 "/conversations",
                 "POST",
-                {}
+                {
+                    category: selectedCategory
+                }
             );
 
             const conversation = data.conversation;
@@ -117,7 +170,6 @@ export default function Chat() {
             setActiveId(conversation._id);
             setMessages([]);
             setSidebarOpen(false);
-
         } catch (error) {
             setError(error.message);
         }
@@ -126,7 +178,10 @@ export default function Chat() {
     const sendMessage = async (e) => {
         e.preventDefault();
 
-        if (!input.trim() || loading) {
+        if (!input.trim() || loading) return;
+
+        if (!selectedCategory || !categoryInfo) {
+            setError("Please select a valid chatbot category.");
             return;
         }
 
@@ -139,7 +194,9 @@ export default function Chat() {
                 const data = await apiRequest(
                     "/conversations",
                     "POST",
-                    {}
+                    {
+                        category: selectedCategory
+                    }
                 );
 
                 conversationId = data.conversation._id;
@@ -170,19 +227,19 @@ export default function Chat() {
                 "POST",
                 {
                     conversationId,
-                    message: userText
+                    message: userText,
+                    category: selectedCategory
                 }
             );
 
             setMessages((previous) => {
-                const lastMessage = previous[previous.length - 1];
+                const alreadyAdded = previous.some(
+                    (message) =>
+                        message.role === "assistant" &&
+                        message.content === data.aiMessage.content
+                );
 
-                if (
-                    lastMessage?.role === "assistant" &&
-                    lastMessage?.content === data.aiMessage.content
-                ) {
-                    return previous;
-                }
+                if (alreadyAdded) return previous;
 
                 return [...previous, data.aiMessage];
             });
@@ -194,7 +251,6 @@ export default function Chat() {
                         : conversation
                 )
             );
-
         } catch (error) {
             setError(error.message);
         } finally {
@@ -207,8 +263,17 @@ export default function Chat() {
         router.replace("/login");
     };
 
+    if (!router.isReady || !categoryInfo) {
+        return (
+            <div className="flex min-h-screen items-center justify-center">
+                Loading chatbot...
+            </div>
+        );
+    }
+
     return (
         <div className="flex h-screen overflow-hidden bg-white">
+
             {sidebarOpen && (
                 <div className="hidden md:block">
                     <ChatSidebar
@@ -241,29 +306,49 @@ export default function Chat() {
             )}
 
             <main className="flex min-w-0 flex-1 flex-col">
+
                 <header className="flex items-center gap-3 border-b p-4">
                     <button
                         onClick={() => setSidebarOpen(!sidebarOpen)}
                         className="rounded-lg p-2 hover:bg-gray-100"
                     >
-                        {sidebarOpen ? <X size={22} /> : <Menu size={22} />}
+                        {sidebarOpen ? (
+                            <X size={22} />
+                        ) : (
+                            <Menu size={22} />
+                        )}
                     </button>
 
-                    <h2 className="text-lg font-semibold text-gray-800">
-                        AI Assistant
-                    </h2>
+                    <div className="min-w-0 flex-1">
+                        <h2 className="text-lg font-semibold text-gray-800">
+                            {categoryInfo.title}
+                        </h2>
+
+                        <p className="text-sm text-gray-500">
+                            {categoryInfo.description}
+                        </p>
+                    </div>
+
+                    <button
+                        onClick={() => router.push("/categories")}
+                        className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                    >
+                        <ArrowLeft size={16} />
+                        Categories
+                    </button>
                 </header>
 
                 <section className="flex-1 overflow-y-auto p-4 md:p-8">
                     <div className="mx-auto max-w-3xl">
+
                         {messages.length === 0 && (
                             <div className="mt-24 text-center">
                                 <h1 className="mb-3 text-3xl font-bold text-gray-800">
-                                    How can I help you today?
+                                    Welcome to {categoryInfo.title}
                                 </h1>
 
                                 <p className="text-gray-500">
-                                    Ask me anything and start a conversation.
+                                    {categoryInfo.description}
                                 </p>
                             </div>
                         )}
@@ -300,7 +385,7 @@ export default function Chat() {
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            placeholder="Message your AI assistant..."
+                            placeholder={categoryInfo.placeholder}
                             className="flex-1 p-3 text-gray-800 outline-none"
                         />
 
@@ -314,9 +399,11 @@ export default function Chat() {
                     </form>
 
                     <p className="mt-2 text-center text-xs text-gray-400">
+                        This chatbot only answers {selectedCategory}-related questions.
                         AI responses may not always be accurate.
                     </p>
                 </footer>
+
             </main>
         </div>
     );

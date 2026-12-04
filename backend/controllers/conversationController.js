@@ -1,9 +1,20 @@
 import Conversation from "../models/Conversation.js";
 
+const allowedCategories = ["finance", "health", "career"];
+
 export const createConversation = async (req, res) => {
     try {
+        const { category } = req.body;
+
+        if (!allowedCategories.includes(category)) {
+            return res.status(400).json({
+                message: "Please select a valid chatbot category"
+            });
+        }
+
         const conversation = await Conversation.create({
             user: req.user._id,
+            category,
             title: "New Chat",
             messages: []
         });
@@ -14,6 +25,8 @@ export const createConversation = async (req, res) => {
         });
 
     } catch (error) {
+        console.log("Create Conversation Error:", error.message);
+
         res.status(500).json({
             message: error.message
         });
@@ -26,9 +39,13 @@ export const getConversations = async (req, res) => {
             user: req.user._id
         }).sort({ updatedAt: -1 });
 
-        res.json({ conversations });
+        res.json({
+            conversations
+        });
 
     } catch (error) {
+        console.log("Get Conversations Error:", error.message);
+
         res.status(500).json({
             message: error.message
         });
@@ -48,9 +65,13 @@ export const getConversation = async (req, res) => {
             });
         }
 
-        res.json({ conversation });
+        res.json({
+            conversation
+        });
 
     } catch (error) {
+        console.log("Get Conversation Error:", error.message);
+
         res.status(500).json({
             message: error.message
         });
@@ -75,6 +96,8 @@ export const deleteConversation = async (req, res) => {
         });
 
     } catch (error) {
+        console.log("Delete Conversation Error:", error.message);
+
         res.status(500).json({
             message: error.message
         });
