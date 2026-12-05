@@ -61,7 +61,7 @@ export default function Login() {
                     </p>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="sace-y-4">
                     <input
                         type="email"
                         name="email"
@@ -92,7 +92,7 @@ export default function Login() {
                 </form>
 
                 <p className="mt-5 text-center text-gray-600">
-                    Don't have an account?{" "}
+                    Don&apos;t have an account?{" "}
                     <Link href="/register" className="font-semibold text-blue-600">
                         Register
                     </Link>
