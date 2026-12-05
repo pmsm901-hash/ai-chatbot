@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -12,20 +13,28 @@ import conversationRoutes from "./routes/conversationRoutes.js";
 const app = express();
 const server = http.createServer(app);
 
-app.use(express.json());
+const allowedOrigins = [
+    "http://localhost:3000",
+    process.env.FRONTEND_URL
+].filter(Boolean);
 
-app.use(cors({
-    origin: "http://localhost:3000",
+const corsOptions = {
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error("Not allowed by CORS"));
+        }
+    },
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
-}));
+};
+
+app.use(cors(corsOptions));
+app.use(express.json());
 
 const io = new Server(server, {
-    cors: {
-        origin: "http://localhost:3000",
-        methods: ["GET", "POST", "PUT", "DELETE"],
-        credentials: true
-    }
+    cors: corsOptions
 });
 
 app.set("io", io);
