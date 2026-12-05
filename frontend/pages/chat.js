@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { Send, Menu, X, ArrowLeft } from "lucide-react";
 import { io } from "socket.io-client";
-import ChatSidebar from "../components/chatSidebar";
-import ChatMessage from "../components/chatMessage";
+import ChatSidebar from "../components/ChatSidebar";
+import ChatMessage from "../components/ChatMessage";
 import { apiRequest } from "../lib/api";
 
 const categoryDetails = {
