@@ -19,13 +19,17 @@ const allowedOrigins = [
 ].filter(Boolean);
 
 const corsOptions = {
-    origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-            callback(null, true);
-        } else {
-            callback(new Error("Not allowed by CORS"));
-        }
-    },
+   origin: (origin, callback) => {
+    if (
+        !origin ||
+        allowedOrigins.includes(origin) ||
+        /^https:\/\/ai-chatbot-[a-z0-9-]*pmsm901-6987\.vercel\.app$/.test(origin)
+    ) {
+        callback(null, true);
+    } else {
+        callback(new Error("Not allowed by CORS"));
+    }
+},
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true
 };
